@@ -2,10 +2,9 @@
 
 Terminator is a terminal emulator and shell written in C for Linux. It draws its own X11 window
 (Xlib only, no toolkit) with tabs, and it has its own shell: pipes, redirection, job control,
-history, auto-completion, multi-line input and an interpreter for simple bash scripts. It was written for the
-CS69201 Computing Lab term project.
+history, auto-completion, multi-line input and an interpreter for simple bash scripts. 
 
-![jobs and multiWatch](screenshots/jobs_and_multiwatch.png)
+![terminator](screenshots/terminator.png)
 
 ## Dependencies
 
@@ -64,8 +63,6 @@ Changes work immediately, are saved in `~/.terminatorrc` and are still there aft
 A key that does not exist, a plain letter without Ctrl/Alt, or a key that another action already uses is reported
 and the default key is kept.
 
-![completion and bind](screenshots/completion_and_bind.png)
-
 ## Features
 
 * **GUI:** Xlib window, text buffer per tab (10000 lines), wrapping, scrolling, selection, ANSI colour codes
@@ -98,11 +95,9 @@ and the default key is kept.
 * The window font is a plain X11 font: only ASCII can be drawn, other characters appear as `?`.
 * Not implemented (not required): loops (`for`, `while`), functions, `case`, here-documents (`<<`), `$(( ))` comparison operators,
   `$@` as separate words inside quotes, aliases.
-* `a && b &` puts only the last pipeline in the background.
 * In `source`, `exit` ends the sourced file only (bash would close the shell).
 * A backslash followed by a newline inside double quotes keeps the newline. This is what the assignment's example shows;
   real bash removes both. Change `KEEP_NEWLINE_AFTER_BACKSLASH_IN_QUOTES` in `src/expander.c` to 0 for the bash behaviour.
-* A job that is waiting is noticed by polling every 20 ms (idle tabs every 100 ms). It costs no noticeable CPU.
 * In thread mode a crash (segmentation fault) of one tab ends the whole program, as with any threads. In process mode only that tab disappears.
 
 ## Folder overview
