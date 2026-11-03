@@ -119,7 +119,5 @@ src/builtins.c       cd, exit, jobs, fg, bg, source, test, ...
 src/multiwatch.c     the multiWatch command
 src/history.c        history in shared memory + history file
 src/protocol.c       the messages between GUI and shell
-tests/               test scripts (make test), key sender for GUI tests
-samples/             example scripts and an example ~/.terminatorrc
 DESIGN.md            design document
 ```
