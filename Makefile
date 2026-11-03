@@ -1,19 +1,13 @@
-CC = gcc
-CFLAGS = -Wall -Wextra -Iinclude
-LDLIBS = -lX11
+CC      = gcc
+CFLAGS  = -Wall -Wextra -g -Iinclude -pthread
+LDLIBS  = -lX11 -pthread
 
-SRC = main.c \
-      src/gui/gui.c \
-      src/gui/tabs.c \
-	  src/shell/builtins.c \
-	  src/shell/parser.c \
-	  src/shell/expander.c \
-      src/execution/executor.c
+SOURCES = main.c $(wildcard src/*.c)
 
-TARGET = terminator
-
-$(TARGET): $(SRC)
-	$(CC) $(CFLAGS) $(SRC) -o $(TARGET) $(LDLIBS)
+terminator:  $(SOURCES)
+	$(CC) $(CFLAGS) -o $@ $(SOURCES) $(LDLIBS)
 
 clean:
-	rm -f $(TARGET)
+	rm -f terminator
+
+.PHONY: clean
