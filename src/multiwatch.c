@@ -98,6 +98,7 @@ static void start_command(Shell *shell, Watched *watched)
 
     if (pid == 0)
     {
+        // creates a new process group for the child
         setpgid(0, 0);          /* own group: Ctrl+C can kill it with all its children */
 
         shell->is_subshell = 1;

@@ -149,10 +149,12 @@ tokens (dynamic array), pipeline (array of commands with word and redirection ar
 
 ## 10. Other design decisions
 
-* Prompt `user@terminator> `, continuation prompt `> `. The echo of a finished command and of its continuation lines stays in the output, like in a real terminal.
+* The normal prompt displays the username and the current working directory of the active tab, for example:
+  
+  user@terminator:~/Downloads$
+  
+  The home directory is displayed as ~. Other directories are displayed using their absolute paths. The continuation prompt remains >.
 * `echo`, `pwd`, `ls`... are external programs (`fork` + `execvp`); only commands that need shell state or are needed by scripts (`[`, `test`, `true`, `false`) are built in.
 * The text of a command line is also the job name that `jobs` prints (taken from the source text, so quoting is preserved).
 * No pseudo terminal is used (not required). Programs get pipes, so interactive full-screen programs do not work.
 * The delay of 20 ms when waiting for a child is a deliberate simplification: a portable `SIGCHLD` wake-up is hard when many tabs are threads of one process.
-* Tests: `tests/shell_driver.c` plays the role of the GUI (same messages) so the shell can be tested in both modes without a display; `tests/send_keys.c` sends key events to the real window
-  for GUI tests on a virtual X server (`tests/gui_demo.sh`).

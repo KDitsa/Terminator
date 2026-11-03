@@ -27,7 +27,40 @@ const char *editor_prompt(Tab *tab)
     if (tab->busy)
         return "";
 
-    return tab->pending != NULL ? CONTINUATION_PROMPT : PROMPT;
+    if (tab->pending != NULL)
+        return CONTINUATION_PROMPT;
+
+    static char prompt[PATH_MAX + 128];
+
+    const char *username = getenv("USER");
+    const char *home = getenv("HOME");
+
+    if (username == NULL)
+        username = "user";
+
+    char path[PATH_MAX];
+
+    if (tab->cwd[0] == '\0')
+    {
+        snprintf(path, sizeof(path), "/");
+    }
+    else if (home != NULL &&
+             strncmp(tab->cwd, home, strlen(home)) == 0 &&
+             (tab->cwd[strlen(home)] == '/' ||
+              tab->cwd[strlen(home)] == '\0'))
+    {
+        snprintf(path, sizeof(path), "~%s",
+                 tab->cwd + strlen(home));
+    }
+    else
+    {
+        snprintf(path, sizeof(path), "%s", tab->cwd);
+    }
+
+    snprintf(prompt, sizeof(prompt),
+             "%s@terminator:%s$ ", username, path);
+
+    return prompt;
 }
 
 

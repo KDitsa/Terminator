@@ -23,7 +23,6 @@ For the optional GUI demo: `xvfb` and `imagemagick`.
 make                         # builds ./terminator
 ./terminator                 # thread mode (default): every tab is a thread
 ./terminator useProcess=True # process mode: every tab is a process
-make test                    # automatic tests of the shell, no window needed
 ```
 
 `make` uses `-Wall -Wextra` and links with `-lX11 -pthread`; it builds without warnings.

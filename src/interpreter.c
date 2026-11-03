@@ -56,8 +56,7 @@ static const char *token_name(const Token *token)
 
 
 /* Turn the tokens start..end-1 (one pipeline) into commands. Returns -1 on a syntax error. */
-static int build_pipeline(const TokenList *tokens, int start, int end, const char *source,
-                          Pipeline *pipeline, char *error, size_t error_size)
+static int build_pipeline(const TokenList *tokens, int start, int end, const char *source, Pipeline *pipeline, char *error, size_t error_size)
 {
     int pipe_count = 0;
     int index = 0;
