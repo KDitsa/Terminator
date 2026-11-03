@@ -5,10 +5,10 @@
 Terminator has two parts that talk through pipes:
 
 ```
- +----------------------------+            pipes             +--------------------------+
+ +----------------------------+            pipes              +--------------------------+
  |  GUI (main thread)         | -- MSG_RUN_LINE, MSG_INPUT -> |  shell of tab 1          |
- |  X11 window, tab bar,      | -- MSG_INTERRUPT, ...        |  (thread or process)     |
- |  line editor, history,     | <- MSG_OUTPUT, MSG_READY --  |  parser, expander, jobs  |
+ |  X11 window, tab bar,      | -- MSG_INTERRUPT, ...         |  (thread or process)     |
+ |  line editor, history,     | <- MSG_OUTPUT, MSG_READY --   |  parser, expander, jobs  |
  |  completion                |                               +--------------------------+
  |                            | -- same messages ----------->  shell of tab 2 ...
  +----------------------------+
