@@ -10,6 +10,7 @@
 
 #include "shell.h"
 #include "protocol.h"
+#include "ai_bridge.h"
 
 Shell *shell_create(History *history, int from_gui_fd, int to_gui_fd, const char *cwd)
 {
@@ -256,6 +257,9 @@ static void send_directory(Shell *shell)
 /* The main loop of a tab: wait for a command line, run it, tell the GUI. */
 void shell_run(Shell *shell)
 {
+    if (ai_bridge_start(".") == -1)
+        shell_say(shell, STDERR_FILENO, "Warning: AI service could not start.\n");
+
     send_directory(shell);
 
     while (!shell->quit)
@@ -289,4 +293,5 @@ void shell_run(Shell *shell)
     }
 
     jobs_kill_all(shell);
+    ai_bridge_stop();
 }

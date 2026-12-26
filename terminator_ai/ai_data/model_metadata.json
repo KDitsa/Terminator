@@ -1,0 +1,12 @@
+{
+    "model_type": "RandomForestClassifier",
+    "dataset_size": 74,
+    "feature_count": 25,
+    "trained_at": "2026-12-26T13:49:08.924767",
+    "risk_labels": {
+        "0": "LOW",
+        "1": "MEDIUM",
+        "2": "HIGH"
+    },
+    "dataset_note": "Small manually labelled starter dataset. Not a production safety guarantee."
+}

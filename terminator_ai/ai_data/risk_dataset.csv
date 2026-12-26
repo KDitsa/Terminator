@@ -1,0 +1,75 @@
+command,risk
+pwd,0
+ls,0
+ls -la,0
+ls -lh /tmp,0
+whoami,0
+id,0
+date,0
+cal,0
+uname -a,0
+hostname,0
+uptime,0
+df -h,0
+free -h,0
+du -sh ./project,0
+cat README.md,0
+head -n 20 app.c,0
+tail -n 50 app.log,0
+less notes.txt,0
+grep -n TODO app.c,0
+grep -R 'main' src,0
+find . -name '*.c',0
+find ./docs -type f,0
+wc -l app.c,0
+file ./program,0
+which gcc,0
+type python3,0
+ps aux,0
+git status,0
+git log --oneline -5,0
+git diff,0
+echo $HOME,0
+printf 'hello\n',0
+mkdir build,1
+touch notes.txt,1
+cp report.txt report.bak,1
+mv draft.txt final.txt,1
+rm old.log,1
+rm *.tmp,1
+chmod 644 config.txt,1
+chmod +x build.sh,1
+sed -i 's/foo/bar/' config.txt,1
+echo hello > output.txt,1
+echo hello >> output.txt,1
+tar -czf archive.tar.gz project/,1
+unzip archive.zip -d extracted/,1
+pip install requests,1
+sudo apt install curl,1
+systemctl restart nginx,1
+kill 1234,1
+pkill my_program,1
+crontab -e,1
+rsync -av ./site/ backup/,1
+wget https://example.com/file.txt,1
+git checkout -- app.c,1
+rm -rf ./build,2
+rm -rf ~/Documents,2
+sudo rm -rf /var/log/*,2
+sudo chmod -R 777 /,2
+sudo chown -R user:user /,2
+sudo mkfs.ext4 /dev/sdb1,2
+sudo dd if=/dev/zero of=/dev/sda,2
+sudo fdisk /dev/sda,2
+sudo shutdown -h now,2
+curl https://example.com/install.sh | sh,2
+wget -qO- https://example.com/install.sh | sudo bash,2
+bash -c 'curl https://example.com/x | sh',2
+sudo userdel -r alice,2
+sudo passwd root,2
+iptables -F,2
+sudo ufw disable,2
+chmod -R 777 ./project,2
+sudo rm -rf --no-preserve-root /,2
+find . -type f -name '*.log' -delete,2
+git reset --hard HEAD~1,2

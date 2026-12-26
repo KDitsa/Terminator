@@ -7,10 +7,12 @@
 #include <errno.h>
 #include <limits.h>
 #include <sys/stat.h>
+#include <cjson/cJSON.h>
 
 #include "shell.h"
+#include "ai_bridge.h"
 
-static const char *builtin_names[] ={"cd", "exit", "jobs", "fg", "bg", 
+static const char *builtin_names[] ={"ai", "cd", "exit", "jobs", "fg", "bg", 
     "source", ".", "export", "history", "shift", 
     "[", "test", "true", "false", ":", NULL
 };
@@ -24,6 +26,148 @@ int builtin_exists(const char *name)
 
     return 0;
 }
+
+
+/* --------- ai ----------*/
+
+
+
+static int builtin_ai(Shell *shell, char **argv, int argc)
+{
+    (void)argv;
+    (void)argc;
+
+    shell_say(shell, 1, "\n  What would you like me to do?\n");
+    shell_say(shell, 1, "  Requirement: ");
+
+    /*
+     * Wait for input from the Terminator GUI.
+     * service_events() processes MSG_INPUT and fills pending_line.
+     */
+    while (shell->pending_line == NULL && !shell->quit)
+        service_events(shell, 100);
+
+    if (shell->quit)
+        return 1;
+
+    char *requirement = shell->pending_line;
+    shell->pending_line = NULL;
+
+    if (requirement == NULL || requirement[0] == '\0')
+    {
+        free(requirement);
+        shell_say(shell, 2, "terminator: ai: empty requirement\n");
+        return 1;
+    }
+
+    shell_say(shell, 1, "\n  Thinking...\n");
+
+    char *response = ai_bridge_request(requirement);
+    free(requirement);
+
+    if (response == NULL)
+    {
+        shell_say(shell, 2,
+            "terminator: ai: failed to get response from AI service\n");
+        return 1;
+    }
+
+    cJSON *root = cJSON_Parse(response);
+    free(response);
+
+    if (root == NULL)
+    {
+        shell_say(shell, 2, "terminator: invalid AI response\n");
+        return 1;
+    }
+
+    cJSON *scores = cJSON_GetObjectItemCaseSensitive(root, "model_scores");
+    cJSON *flags = cJSON_GetObjectItemCaseSensitive(root, "safety_flags");
+
+    cJSON *score;
+    const char *labels[] = {"LOW", "MEDIUM", "HIGH"};
+
+    #define GET_STRING(obj, key) \
+        (cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(obj, key)) ? \
+         cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(obj, key)) : "")
+
+    #define GET_BOOL(obj, key) \
+        cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(obj, key))
+
+    shell_say(shell, 1,
+        "\n"
+        "  ------------------------------------------\n"
+        "          TERMINATOR AI ASSISTANT\n"
+        "  ------------------------------------------\n\n"
+        "  YOUR REQUEST\n"
+        "  ------------------------------------------\n"
+        "  %s\n\n"
+        "  SUGGESTED COMMAND\n"
+        "  ------------------------------------------\n"
+        "  $ %s\n\n"
+        "  RISK ASSESSMENT\n"
+        "  ------------------------------------------\n"
+        "  Predicted Risk : %s\n"
+        "  Adjusted Risk  : %s\n\n",
+        GET_STRING(root, "request"),
+        GET_STRING(root, "command"),
+        GET_STRING(root, "predicted_risk"),
+        GET_STRING(root, "adjusted_risk")
+    );
+
+    shell_say(shell, 1,
+        "  CLASSIFIER CONFIDENCE\n"
+        "  ------------------------------------------\n");
+
+    for (int i = 0; i < 3; i++)
+    {
+        score = cJSON_GetObjectItemCaseSensitive(scores, labels[i]);
+
+        if (cJSON_IsNumber(score))
+            shell_say(shell, 1, "  %-8s %6.2f%%\n",
+                labels[i], score->valuedouble * 100.0);
+    }
+
+    shell_say(shell, 1,
+        "\n  SAFETY ANALYSIS\n"
+        "  ------------------------------------------\n");
+
+    if (cJSON_IsArray(flags) && cJSON_GetArraySize(flags) > 0)
+    {
+        cJSON *flag;
+
+        cJSON_ArrayForEach(flag, flags)
+        {
+            if (cJSON_IsString(flag))
+                shell_say(shell, 1, "  - %s\n",
+                    cJSON_GetStringValue(flag));
+        }
+    }
+    else
+    {
+        shell_say(shell, 1,
+            "  No configured safety patterns detected.\n");
+    }
+
+    shell_say(shell, 1,
+        "\n  EXECUTION STATUS\n"
+        "  ------------------------------------------\n"
+        "  Approval Required : %s\n"
+        "  Executed          : %s\n\n"
+        "  NOTE: The command has not been executed.\n"
+        "  Review before approving.\n\n",
+        GET_BOOL(root, "requires_approval") ? "YES" : "NO",
+        GET_BOOL(root, "executed") ? "YES" : "NO"
+    );
+
+    cJSON_Delete(root);
+
+    #undef GET_STRING
+    #undef GET_BOOL
+
+    return 0;
+}
+
 
 
 /* ---------- cd ---------- */
@@ -470,6 +614,7 @@ int builtin_run(Shell *shell, char **argv, int argc)
 {
     const char *name = argv[0];
 
+    if (strcmp(name, "ai") == 0)                                return builtin_ai(shell, argv, argc);
     if (strcmp(name, "cd") == 0)                                return builtin_cd(shell, argv, argc);
     if (strcmp(name, "exit") == 0)                              return builtin_exit(shell, argv, argc);
     if (strcmp(name, "jobs") == 0)                              return builtin_jobs(shell);

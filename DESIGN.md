@@ -134,6 +134,27 @@ command falls out automatically.
 * **Key bindings** (`src/keybindings.c`): a table `action -> (keysym, modifiers)`. Defaults are parsed from strings like `"Ctrl+Shift+C"`. At start `~/.terminatorrc` is read;
   invalid lines (unknown action, unknown key, a plain letter) and conflicts (two actions on one key; the customised one goes back to its default) are collected in a report
   that is shown in the first tab. The `bind` command is handled by the GUI, validates the new key, refuses conflicts and rewrites the file with the customised bindings.
+  
+  ### Keyboard Shortcuts
+
+  | Key | Action |
+  |---|---|
+  | Left / Right | Move in the input line |
+  | Ctrl+A / Ctrl+E | Start / end of line |
+  | Home / End | Start / end of line |
+  | Up / Down | Browse command history |
+  | Ctrl+U / Ctrl+K | Delete to start / end of line |
+  | Ctrl+W | Delete previous word |
+  | Ctrl+L | Clear screen |
+  | Ctrl+D | Close tab on empty line or send EOF |
+  | Ctrl+C / Ctrl+Z | Interrupt / suspend running command |
+  | Ctrl+R | Search command history |
+  | Tab | File-name completion |
+  | Ctrl+Shift+C / Ctrl+Shift+V | Copy / paste |
+  | Ctrl+Shift+T / Ctrl+Shift+W | New tab / close tab |
+  | Ctrl+PageDown / Ctrl+PageUp | Switch tabs |
+  | Alt+1..9 | Select tab |
+  | Shift+PageUp / Shift+PageDown | Scroll output |
 
 ## 9. Tab completion and data structures (`src/editor.c`)
 
@@ -147,7 +168,155 @@ No match: nothing happens. The rest of the line is never touched.
 Data structures: output lines (dynamic array of dynamic strings), input buffer + cursor (flat array), history (ring buffer in shared memory),
 tokens (dynamic array), pipeline (array of commands with word and redirection arrays), job table (fixed array of pointers), variables (dynamic array).
 
-## 10. Other design decisions
+## 10. AI Development and Experimentation
+
+The AI component was developed through several experiments to investigate how natural-language requests can be translated into shell commands. The initial approach explored semantic similarity and command retrieval. This was followed by supervised fine-tuning of sequence-to-sequence and causal language models. The experiments used the Tellina NL2Bash dataset, which contains natural-language descriptions paired with Bash commands.
+
+### 10.1 Initial Experiment: Semantic Similarity
+
+The first experiment used the `all-MiniLM-L6-v2` sentence-transformer model to encode natural-language descriptions into vector representations.
+
+The workflow was:
+
+1. Encode the natural-language descriptions from the training set.
+2. Store their embeddings as a vector index.
+3. Encode a new user request.
+4. Calculate cosine similarity against the stored embeddings.
+5. Retrieve the five most similar examples.
+
+This provided an initial natural-language-to-command baseline. However, the approach had an important limitation: **similarity between descriptions does not guarantee that the underlying command semantics are equivalent.** This motivated generative models.
+
+### 10.2 Dataset Preparation and Supervised Fine-Tuning Experiments
+
+The NL2Bash dataset was loaded from its natural-language and command files:
+
+- `all.nl` — natural-language descriptions.
+- `all.cm` — corresponding Bash commands.
+
+Empty entries and duplicate pairs were removed. To reduce command leakage between the training and evaluation sets, the data was split by unique Bash commands rather than randomly splitting individual examples. The split was: 80% train, 10% validation, 10% test. A fixed random seed (`42`) was used for reproducibility.
+
+Several pretrained models were investigated using Hugging Face Transformers.
+
+The sequence-to-sequence experiments included:
+
+- BART-base
+- CodeT5-small
+
+The models were fine-tuned on NL2Bash pairs using a task-oriented prompt:
+
+`Translate to bash: <natural-language request>`
+
+Training used:
+- Maximum input and output sequence length of 128 tokens.
+- Batch size of 16.
+- 10 training epochs.
+- Learning rate of `5e-5`.
+- Weight decay of `0.01`.
+- Validation at the end of each epoch.
+- Best-checkpoint selection based on evaluation performance.
+
+A separate experiment investigated causal language modelling with Qwen2.5-Coder-0.5B.
+
+For this experiment, the input prompt and target Bash command were concatenated. Loss was calculated only over the target command tokens, while prompt tokens were masked using `-100`.
+
+The Qwen experiment used:
+- 4 training epochs.
+- Batch size of 4.
+- Gradient accumulation of 2 steps.
+- Learning rate of `2e-5`.
+- FP16 training.
+
+### 10.3 Evaluation Methodology
+
+Model performance was evaluated using exact command matching and syntax validation.
+
+**Top-1 accuracy:** Percentage of requests for which the first generated command exactly matched the reference command after whitespace normalization.
+
+**Top-5 accuracy:** Percentage of requests for which the reference command appeared among the five generated candidates.
+
+**First-word accuracy:** Percentage of requests for which the first generated command token matched the first token of the reference command. This was used as an additional command-structure indicator, not as a measure of semantic correctness.
+
+**Syntax validity:** Percentage of first predictions accepted by Bash's syntax checker using:
+
+`bash -n -c "<generated command>"`
+
+This checks syntax only. It does not execute the command or establish that the command is semantically correct or safe.
+
+The following results summarize the evaluated models:
+
+| Model | Top-1 Accuracy | Top-5 Accuracy | Time per Query (GPU) |
+|---|---:|---:|---:|
+| **Qwen2.5-Coder** | **14.2%** | **24.1%** | 1.13 s |
+| BART-base | 11.5% | 19.9% | **0.20 s** |
+| CodeT5-small | 9.6% | 17.0% | 0.34 s |
+
+Qwen2.5-Coder achieved the highest Top-1 and Top-5 accuracy among these evaluated models, although it required more inference time per query. These results highlighted the trade-off between generation quality and inference speed. They also showed that exact command generation remained challenging, motivating the use of a stronger instruction-tuned model for the integrated assistant.
+
+The Qwen2.5-Coder-0.5B fine-tuning experiment and the currently integrated Qwen2.5-Coder-1.5B-Instruct model are separate configurations. The reported experimental metrics should not be attributed to the integrated model.
+
+*Note: These are experimental results from the model evaluation stage, not guarantees of command correctness. Results depend on the dataset split, decoding configuration, and evaluation setup.*
+
+---
+
+### 10.4 Current AI Assistant Implementation
+
+The current implementation uses a locally hosted **Qwen2.5-Coder-1.5B-Instruct** model for natural-language-to-Bash generation. The Qwen model receives a natural-language request and generates a Bash command suggestion. For example:
+
+**Input:**
+
+`Find all Python files larger than 10 MB`
+
+**Suggested command:**
+
+`find . -type f -name "*.py" -size +10M`
+
+The model is instructed to:
+- Generate a Bash command rather than execute it.
+- Avoid unnecessary destructive operations.
+- Avoid using `sudo` unless necessary.
+- Request clarification when the user's intent is ambiguous.
+
+A separate **Random Forest classifier** estimates the **potential risk associated with a generated command**.
+
+The classifier uses engineered command features, including:
+- Number of tokens and command length.
+- Use of `sudo`.
+- Recursive and force flags.
+- File deletion and disk-management operations.
+- Permission and ownership changes.
+- Output redirection and pipelines.
+- Shell evaluation constructs.
+- Wildcard and target-path patterns.
+- Process termination and system-management operations.
+
+The classifier produces three class scores:
+
+- LOW
+- MEDIUM
+- HIGH
+
+These scores represent the classifier's estimated class probabilities, not a guarantee that a command is safe or unsafe.
+
+In addition to machine-learning classification, deterministic safety checks inspect potentially dangerous command patterns.
+
+**SHAP (SHapley Additive exPlanations)** is used with the Random Forest model to show feature contributions to its prediction. This provides additional visibility into which command features influenced the classifier's output.
+
+SHAP explains the risk classifier, not the internal reasoning of the Qwen language model. Neither SHAP nor the safety checks prove that a generated command is correct or harmless.
+
+The AI assistant follows a suggestion-only workflow:
+
+1. The user enters a natural-language request.
+2. Qwen generates a Bash command suggestion.
+3. The Random Forest classifier estimates its risk.
+4. Deterministic safety checks inspect the command.
+5. SHAP provides an explanation of the classifier's prediction.
+6. Terminator displays the results for user review.
+
+**The generated command is not executed automatically. The user must explicitly choose to execute a command through the shell.**
+
+---
+
+## 11. Other design decisions
 
 * The normal prompt displays the username and the current working directory of the active tab, for example:
   
